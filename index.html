@@ -11,7 +11,7 @@
       media-src 'self' blob: media:;
       connect-src 'self' blob: data: https://huggingface.co https://*.huggingface.co https://*.hf.co https://cdn-lfs.huggingface.co https://cdn-lfs-us-1.huggingface.co https://cdn.jsdelivr.net;
     " />
-    <title>Hello — Transcribe</title>
+    <title>Ray</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
@@ -20,15 +20,20 @@
       <aside class="sidebar" id="sidebar">
         <div class="sidebar-top">
           <div class="brand">
-            <div class="brand-mark">H</div>
-            <div class="brand-name">Transcribe</div>
+            <div class="brand-mark">R</div>
+            <div class="brand-name">Ray</div>
           </div>
           <button class="icon-btn" id="toggle-sidebar" title="Collapse">⟨</button>
         </div>
 
-        <button class="new-chat-btn" id="add-video">
-          <span class="plus">＋</span> Add video
-        </button>
+        <div class="add-row">
+          <button class="new-chat-btn" id="add-video">
+            <span class="plus">＋</span> Add files
+          </button>
+          <button class="new-chat-btn add-folder-btn" id="add-folder" title="Add folder — all media inside (recursive)">
+            📁
+          </button>
+        </div>
 
         <div class="search-wrap">
           <input class="search-input" id="search" placeholder="Search videos…" />

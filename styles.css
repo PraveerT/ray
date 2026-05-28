@@ -77,8 +77,13 @@ input, textarea, select { font: inherit; color: inherit; }
 .brand-mark { width: 28px; height: 28px; border-radius: 8px; background: var(--accent); display: grid; place-items: center; font-weight: 700; font-size: 14px; }
 .brand-name { font-weight: 600; font-size: 15px; }
 
-.new-chat-btn {
+.add-row {
+  display: flex;
+  gap: 6px;
   margin: 0 12px 10px;
+}
+.new-chat-btn {
+  flex: 1;
   padding: 9px 12px;
   background: var(--bg-elevated);
   border: 1px solid var(--border-strong);
@@ -89,6 +94,12 @@ input, textarea, select { font: inherit; color: inherit; }
 }
 .new-chat-btn:hover { background: var(--bg-hover); }
 .new-chat-btn .plus { font-size: 16px; color: var(--text-muted); }
+.add-folder-btn {
+  flex: 0 0 auto;
+  justify-content: center;
+  width: 40px;
+  padding: 9px 0;
+}
 
 .search-wrap { padding: 0 12px 10px; }
 .search-input {

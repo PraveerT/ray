@@ -37,6 +37,7 @@ window.addEventListener("drop", (e) => {
 
 contextBridge.exposeInMainWorld("api", {
   pickFiles: (): Promise<PickedFile[]> => ipcRenderer.invoke("pick-files"),
+  pickFolder: (): Promise<{ root: string; files: PickedFile[] }> => ipcRenderer.invoke("pick-folder"),
   resolveDropped: (items: { name: string; path: string }[]): Promise<PickedFile[]> =>
     ipcRenderer.invoke("resolve-dropped-paths", items),
   readFile: (filePath: string): Promise<ArrayBuffer> =>

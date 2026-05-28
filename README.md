@@ -35,10 +35,10 @@ npm start
 
 # 4. produce a distributable .exe folder
 npm run dist
-# output: out/Hello-win32-x64/Hello.exe
+# output: out/Ray-win32-x64/Ray.exe
 ```
 
-The packaged app is portable — copy `out/Hello-win32-x64/` anywhere, double-click `Hello.exe`.
+The packaged app is portable — copy `out/Ray-win32-x64/` anywhere, double-click `Hello.exe`.
 
 ## Updating to a new version
 
@@ -74,7 +74,7 @@ ray/
 | compile main + preload | `tsc` | `dist/main.js`, `dist/preload.js` |
 | bundle renderer | `esbuild src/renderer.ts ...` | `dist/renderer.js` |
 | bundle worker | `esbuild src/whisper-worker.ts ...` | `dist/whisper-worker.js` |
-| package app | `electron-packager` | `out/Hello-win32-x64/Hello.exe` |
+| package app | `electron-packager` | `out/Ray-win32-x64/Ray.exe` |
 
 All four steps run via `npm run dist`.
 

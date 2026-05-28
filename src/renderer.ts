@@ -4,6 +4,7 @@ declare global {
   interface Window {
     api: {
       pickFiles: () => Promise<PickedFile[]>;
+      pickFolder: () => Promise<{ root: string; files: PickedFile[] }>;
       resolveDropped: (items: { name: string; path: string }[]) => Promise<PickedFile[]>;
       readFile: (filePath: string) => Promise<ArrayBuffer>;
       fileUrl: (filePath: string) => Promise<string>;
@@ -1078,10 +1079,32 @@ function flashToast(msg: string) {
 
 // ============ UI wiring ============
 function wireUI() {
-  // Add video button
+  // Add video button (single or multi-file select)
   $("add-video").addEventListener("click", async () => {
     const files = await window.api.pickFiles();
-    if (files.length) ingestFiles(files);
+    if (!files.length) return;
+    const existing = new Set(jobs.map(j => j.filePath));
+    const fresh = files.filter(f => !existing.has(f.filePath));
+    const skipped = files.length - fresh.length;
+    if (fresh.length) ingestFiles(fresh);
+    if (skipped) flashToast(`${skipped} already in queue — skipped`);
+  });
+
+  // Add folder button (recursive)
+  $("add-folder").addEventListener("click", async () => {
+    flashToast("Scanning folder…");
+    const { root, files } = await window.api.pickFolder();
+    if (!root) return;
+    if (!files.length) { flashToast(`No supported media files in ${root.split(/[\\/]/).pop()}`); return; }
+    const existing = new Set(jobs.map(j => j.filePath));
+    const fresh = files.filter(f => !existing.has(f.filePath));
+    const skipped = files.length - fresh.length;
+    if (!fresh.length) {
+      flashToast(`All ${files.length} files already in queue`);
+      return;
+    }
+    flashToast(`Queued ${fresh.length} file${fresh.length === 1 ? "" : "s"}${skipped ? ` (${skipped} duplicates skipped)` : ""}`);
+    ingestFiles(fresh);
   });
 
   // Search filter

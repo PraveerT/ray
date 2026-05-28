@@ -9,7 +9,7 @@
     "build:worker": "esbuild src/whisper-worker.ts --bundle --outfile=dist/whisper-worker.js --format=esm --platform=browser --target=chrome120 --sourcemap",
     "build": "npm run build:main && npm run build:renderer && npm run build:worker",
     "start": "npm run build && electron .",
-    "dist": "npm run build && electron-packager . Hello --platform=win32 --arch=x64 --out=out --overwrite --asar.unpack=\"**/node_modules/**\""
+    "dist": "npm run build && electron-packager . Ray --platform=win32 --arch=x64 --out=out --overwrite --asar.unpack=\"**/node_modules/**\""
   },
   "devDependencies": {
     "@electron/packager": "^18.3.0",

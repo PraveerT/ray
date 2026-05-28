@@ -27,7 +27,7 @@ async function createWindow() {
     height: 840,
     minWidth: 900,
     minHeight: 600,
-    title: "Hello — Transcribe",
+    title: "Ray",
     backgroundColor: "#1a1a1a",
     autoHideMenuBar: true,
     webPreferences: {
@@ -39,7 +39,6 @@ async function createWindow() {
   });
 
   await win.loadFile(path.join(__dirname, "..", "index.html"));
-  win.webContents.openDevTools({ mode: "detach" });
 }
 
 app.whenReady().then(() => {
@@ -118,6 +117,40 @@ ipcMain.handle("pick-files", async (): Promise<PickedFile[]> => {
     return { filePath: p, fileName: path.basename(p), size: stat.size };
   }));
 });
+
+ipcMain.handle("pick-folder", async (): Promise<{ root: string; files: PickedFile[] }> => {
+  const r = await dialog.showOpenDialog({
+    title: "Pick a folder — all media files inside (recursive) will be queued",
+    properties: ["openDirectory"],
+  });
+  if (r.canceled || !r.filePaths.length) return { root: "", files: [] };
+  const root = r.filePaths[0];
+  const files: PickedFile[] = [];
+  await walkDir(root, files);
+  return { root, files };
+});
+
+async function walkDir(dir: string, out: PickedFile[]): Promise<void> {
+  let entries: import("fs").Dirent[];
+  try { entries = await fs.readdir(dir, { withFileTypes: true }); }
+  catch { return; }
+  for (const e of entries) {
+    const fullPath = path.join(dir, e.name);
+    if (e.isDirectory()) {
+      // Skip noisy / heavy junk dirs
+      if (["node_modules", ".git", ".cache", "$RECYCLE.BIN", "System Volume Information"].includes(e.name)) continue;
+      await walkDir(fullPath, out);
+    } else if (e.isFile()) {
+      const ext = path.extname(e.name).toLowerCase().slice(1);
+      if (MEDIA_EXTS.includes(ext)) {
+        try {
+          const stat = await fs.stat(fullPath);
+          out.push({ filePath: fullPath, fileName: e.name, size: stat.size });
+        } catch { /* skip inaccessible */ }
+      }
+    }
+  }
+}
 
 ipcMain.handle("resolve-dropped-paths", async (_, items: { name: string; path: string }[]): Promise<PickedFile[]> => {
   const out: PickedFile[] = [];
