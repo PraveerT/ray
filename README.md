@@ -51,7 +51,7 @@ npm run dist
 
 # 3c. produce a single-file installer (needs NSIS — `winget install NSIS.NSIS`)
 npm run dist:installer
-# output: out/Ray-Setup-0.1.0.exe
+# output: out/Ray-Setup-0.1.1.exe
 ```
 
 The portable folder is fully self-contained — copy `out/Ray-win32-x64/` anywhere and double-click `Ray.exe`.
@@ -94,7 +94,7 @@ ray/
 | bundle renderer | `esbuild src/renderer.ts ...` | `dist/renderer.js` |
 | bundle worker | `esbuild src/whisper-worker.ts ...` | `dist/whisper-worker.js` |
 | package app | `electron-packager` | `out/Ray-win32-x64/Ray.exe` |
-| build installer (optional) | `makensis installer.nsi` | `out/Ray-Setup-0.1.0.exe` |
+| build installer (optional) | `makensis installer.nsi` | `out/Ray-Setup-0.1.1.exe` |
 
 All four base steps run via `npm run dist`. `npm run dist:installer` chains the NSIS step on top.
 

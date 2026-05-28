@@ -1,6 +1,6 @@
 {
   "name": "hello-electron",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Hello — Transcribe (Electron + TS)",
   "main": "dist/main.js",
   "scripts": {
@@ -10,7 +10,7 @@
     "build": "npm run build:main && npm run build:renderer && npm run build:worker",
     "start": "npm run build && electron .",
     "dist": "npm run build && electron-packager . Ray --platform=win32 --arch=x64 --out=out --overwrite --asar.unpack=\"**/node_modules/**\"",
-    "dist:installer": "npm run dist && makensis installer.nsi"
+    "dist:installer": "npm run dist && node scripts/run-nsis.js"
   },
   "devDependencies": {
     "@electron/packager": "^18.3.0",

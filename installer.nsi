@@ -3,7 +3,7 @@
 
 !define APPNAME       "Ray"
 !define APPDESCRIPTION "Local video & audio transcription (Whisper on-device)"
-!define APPVERSION    "0.1.0"
+!define APPVERSION    "0.1.1"
 !define APPPUBLISHER  "Praveer"
 !define APPURL        "https://github.com/PraveerT/ray"
 !define APPEXE        "Ray.exe"
@@ -26,7 +26,7 @@ ShowInstDetails show
 ShowUninstDetails show
 SetCompressor /SOLID lzma
 
-VIProductVersion "0.1.0.0"
+VIProductVersion "0.1.1.0"
 VIAddVersionKey "ProductName"     "${APPNAME}"
 VIAddVersionKey "FileDescription" "${APPDESCRIPTION}"
 VIAddVersionKey "ProductVersion"  "${APPVERSION}"
