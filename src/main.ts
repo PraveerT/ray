@@ -5,6 +5,10 @@ import * as path from "path";
 import { pathToFileURL } from "url";
 import type { Job, Transcript, Settings, PickedFile } from "./types";
 
+// Give the renderer/worker much more V8 heap so long audio buffers and
+// Whisper inference don't OOM on multi-hour videos.
+app.commandLine.appendSwitch("js-flags", "--max-old-space-size=8192");
+
 // Register custom scheme as standard so URL parsing + range requests work.
 // Must run BEFORE app.ready.
 protocol.registerSchemesAsPrivileged([

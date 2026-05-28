@@ -366,6 +366,9 @@ async function ingestFiles(files: PickedFile[]) {
   }
 }
 
+const SAMPLE_RATE = 16000;
+const CHUNK_SECONDS = 600; // 10-minute slices keep worker memory bounded
+
 async function processJob(jobId: string) {
   if (processing) return; // one at a time
   const job = jobs.find(j => j.id === jobId);
@@ -382,13 +385,15 @@ async function processJob(jobId: string) {
     const fileBuf = await window.api.readFile(job.filePath);
     const audio = await decodeAudio(fileBuf);
     job.durationSec = audio.duration;
+    // Free the encoded buffer ASAP — we already have decoded samples
+    // (Implicit: fileBuf goes out of scope.)
 
     job.status = "transcribing";
     await saveJobs();
     renderJobList();
     if (currentJobId === jobId) renderHeader();
 
-    const transcript = await runWhisperInWorker(job, audio);
+    const transcript = await transcribeChunked(job, audio);
 
     transcripts.set(jobId, transcript);
     await window.api.transcriptSave(jobId, transcript);
@@ -435,12 +440,72 @@ async function processJob(jobId: string) {
   }
 }
 
-function runWhisperInWorker(job: Job, audio: DecodedAudio): Promise<Transcript> {
+// Chunked transcription: split the decoded audio into ≤CHUNK_SECONDS slices and
+// process each in the worker. Keeps Whisper memory bounded for long videos and
+// streams progress + live preview across the whole file.
+async function transcribeChunked(job: Job, audio: DecodedAudio): Promise<Transcript> {
+  const totalSamples = audio.samples.length;
+  const samplesPerChunk = SAMPLE_RATE * CHUNK_SECONDS;
+  const totalDuration = audio.duration;
+
+  // Single-pass fast path for short files
+  if (totalSamples <= samplesPerChunk) {
+    return runWhisperInWorker(job, audio, 0, totalDuration);
+  }
+
+  const accumulated: Segment[] = [];
+  let fullText = "";
+  for (let offset = 0; offset < totalSamples; offset += samplesPerChunk) {
+    const end = Math.min(offset + samplesPerChunk, totalSamples);
+    // Copy so the slice owns its buffer and can be transferred
+    const slice = new Float32Array(audio.samples.subarray(offset, end));
+    const offsetSec = offset / SAMPLE_RATE;
+    const sliceAudio: DecodedAudio = { samples: slice, duration: slice.length / SAMPLE_RATE };
+
+    const partial = await runWhisperInWorker(
+      job, sliceAudio, offsetSec, totalDuration,
+      (live) => {
+        if (currentJobId !== job.id) return;
+        const merged = [
+          ...accumulated,
+          ...live.map((s) => ({ ...s, start: s.start + offsetSec, end: s.end + offsetSec })),
+        ];
+        renderTranscriptStream(merged);
+        renderHeader();
+      }
+    );
+
+    for (const s of partial.segments) {
+      accumulated.push({
+        start: s.start + offsetSec,
+        end: s.end + offsetSec,
+        text: s.text,
+        speaker: s.speaker,
+      });
+    }
+    if (partial.fullText) fullText += (fullText ? " " : "") + partial.fullText;
+  }
+
+  return {
+    jobId: job.id,
+    segments: accumulated,
+    fullText: fullText.trim(),
+    language: job.language,
+  };
+}
+
+function runWhisperInWorker(
+  job: Job,
+  audio: DecodedAudio,
+  offsetSec: number,
+  totalDuration: number,
+  onLive?: (segs: Segment[]) => void,
+): Promise<Transcript> {
   const w = getWorker();
   return new Promise((resolve, reject) => {
     const onMsg = (e: MessageEvent) => {
       const m = e.data;
-      if (m.jobId && m.jobId !== job.id) return; // ignore stray
+      if (m.jobId && m.jobId !== job.id) return;
       switch (m.type) {
         case "model_loading":
           modelLoadProgress = { file: "preparing…", loaded: 0, total: 1 };
@@ -466,17 +531,23 @@ function runWhisperInWorker(job: Job, audio: DecodedAudio): Promise<Transcript> 
           if (!chunks.length) return;
           const last = chunks[chunks.length - 1];
           const t1 = last?.end;
-          if (t1 != null && job.durationSec) {
-            job.progress = Math.max(job.progress, Math.min(0.99, t1 / job.durationSec));
+          if (t1 != null && totalDuration > 0) {
+            job.progress = Math.max(job.progress, Math.min(0.99, (offsetSec + t1) / totalDuration));
           }
-          if (currentJobId === job.id) {
-            const partial: Segment[] = chunks.map((c) => ({
+          if (onLive) {
+            onLive(chunks.map((c) => ({
               start: c.start,
               end: c.end,
               text: c.text.trim(),
               speaker: "Speaker 1",
-            }));
-            renderTranscriptStream(partial);
+            })));
+          } else if (currentJobId === job.id) {
+            renderTranscriptStream(chunks.map((c) => ({
+              start: offsetSec + c.start,
+              end: offsetSec + c.end,
+              text: c.text.trim(),
+              speaker: "Speaker 1",
+            })));
             renderHeader();
           }
           renderJobList();
@@ -507,7 +578,6 @@ function runWhisperInWorker(job: Job, audio: DecodedAudio): Promise<Transcript> 
       }
     };
     w.addEventListener("message", onMsg);
-    // Transfer the underlying ArrayBuffer so we don't pay a copy
     w.postMessage(
       {
         type: "transcribe",
