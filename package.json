@@ -1,0 +1,24 @@
+{
+  "name": "hello-electron",
+  "version": "0.1.0",
+  "description": "Hello — Transcribe (Electron + TS)",
+  "main": "dist/main.js",
+  "scripts": {
+    "build:main": "tsc",
+    "build:renderer": "esbuild src/renderer.ts --bundle --outfile=dist/renderer.js --format=esm --platform=browser --target=chrome120 --sourcemap",
+    "build:worker": "esbuild src/whisper-worker.ts --bundle --outfile=dist/whisper-worker.js --format=esm --platform=browser --target=chrome120 --sourcemap",
+    "build": "npm run build:main && npm run build:renderer && npm run build:worker",
+    "start": "npm run build && electron .",
+    "dist": "npm run build && electron-packager . Hello --platform=win32 --arch=x64 --out=out --overwrite --asar.unpack=\"**/node_modules/**\""
+  },
+  "devDependencies": {
+    "@electron/packager": "^18.3.0",
+    "@types/node": "^22.0.0",
+    "electron": "^32.0.0",
+    "esbuild": "^0.24.2",
+    "typescript": "^5.5.0"
+  },
+  "dependencies": {
+    "@xenova/transformers": "^2.17.2"
+  }
+}

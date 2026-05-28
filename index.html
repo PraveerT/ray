@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="
+      default-src 'self' blob: data: media:;
+      script-src 'self' 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net;
+      worker-src 'self' blob:;
+      style-src 'self' 'unsafe-inline';
+      img-src 'self' blob: data: media:;
+      media-src 'self' blob: media:;
+      connect-src 'self' blob: data: https://huggingface.co https://*.huggingface.co https://*.hf.co https://cdn-lfs.huggingface.co https://cdn-lfs-us-1.huggingface.co https://cdn.jsdelivr.net;
+    " />
+    <title>Hello — Transcribe</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app">
+      <!-- ============ SIDEBAR ============ -->
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-top">
+          <div class="brand">
+            <div class="brand-mark">H</div>
+            <div class="brand-name">Transcribe</div>
+          </div>
+          <button class="icon-btn" id="toggle-sidebar" title="Collapse">⟨</button>
+        </div>
+
+        <button class="new-chat-btn" id="add-video">
+          <span class="plus">＋</span> Add video
+        </button>
+
+        <div class="search-wrap">
+          <input class="search-input" id="search" placeholder="Search videos…" />
+        </div>
+
+        <nav class="chat-list" id="video-list"></nav>
+
+        <div class="sidebar-footer">
+          <button class="user-pill" id="user-pill">
+            <div class="avatar avatar-user">C</div>
+            <div class="user-meta">
+              <div class="user-name">Local · whisper.cpp via Transformers.js</div>
+              <div class="user-plan">First run downloads model</div>
+            </div>
+            <div class="kebab">⋯</div>
+          </button>
+        </div>
+      </aside>
+
+      <!-- ============ MAIN ============ -->
+      <main class="main">
+        <header class="topbar">
+          <div class="topbar-left">
+            <button class="icon-btn" id="open-sidebar" title="Open sidebar" hidden>☰</button>
+            <div class="chat-title" id="chat-title">—</div>
+            <div class="status-chip" id="status-chip" hidden></div>
+          </div>
+          <div class="topbar-actions">
+            <select class="model-select" id="model-select"></select>
+            <button class="icon-btn" title="Open details" id="toggle-rail">ⓘ</button>
+            <button class="icon-btn" title="Settings" id="open-settings">⚙</button>
+          </div>
+        </header>
+
+        <section class="workspace">
+          <!-- Player -->
+          <div class="player-wrap">
+            <div class="player" id="player"></div>
+            <div class="player-controls">
+              <button class="icon-btn" id="play-btn" title="Play / Pause">▶</button>
+              <div class="time-current" id="time-current">0:00</div>
+              <div class="seekbar" id="seekbar">
+                <div class="seekbar-track">
+                  <div class="seekbar-fill" id="seekbar-fill" style="width: 0%"></div>
+                  <div class="seekbar-thumb" id="seekbar-thumb" style="left: 0%"></div>
+                </div>
+              </div>
+              <div class="time-total" id="time-total">0:00</div>
+              <button class="icon-btn" id="mute-btn" title="Mute">🔊</button>
+              <button class="icon-btn" id="speed-btn" title="Playback speed">1×</button>
+              <button class="icon-btn" id="fs-btn" title="Fullscreen">⛶</button>
+              <button class="icon-btn" id="reset-view-btn" title="Reset zoom &amp; pan">⟲</button>
+            </div>
+          </div>
+
+          <!-- Drag handle to resize player vs transcript -->
+          <div class="resize-handle" id="resize-handle" title="Drag to resize">
+            <div class="resize-grip"></div>
+          </div>
+
+          <!-- Transcript -->
+          <div class="transcript-wrap">
+            <div class="transcript-toolbar">
+              <div class="tabs">
+                <button class="tab active" data-tab="transcript">Transcript</button>
+                <button class="tab" data-tab="summary">Summary</button>
+                <button class="tab" data-tab="chapters">Chapters</button>
+                <button class="tab" data-tab="speakers">Speakers</button>
+              </div>
+              <div class="transcript-actions">
+                <input class="transcript-search" id="transcript-search" placeholder="Search in transcript…" />
+                <button class="btn-ghost" id="copy-btn">Copy</button>
+                <div class="dropdown">
+                  <button class="btn-primary-sm" id="export-btn">Export ▾</button>
+                  <div class="dropdown-menu" id="export-menu" hidden>
+                    <button data-fmt="srt">SubRip (.srt)</button>
+                    <button data-fmt="vtt">WebVTT (.vtt)</button>
+                    <button data-fmt="txt">Plain text (.txt)</button>
+                    <button data-fmt="json">JSON (.json)</button>
+                    <button data-fmt="md">Markdown (.md)</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="transcript" id="transcript"></div>
+          </div>
+        </section>
+      </main>
+
+      <!-- ============ RIGHT RAIL ============ -->
+      <aside class="rail" id="rail" hidden>
+        <div class="rail-header">
+          <div class="rail-title">Details</div>
+          <button class="icon-btn" id="close-rail">✕</button>
+        </div>
+        <div class="rail-body">
+          <div class="rail-section">
+            <div class="rail-label">File</div>
+            <div id="rail-file"></div>
+          </div>
+          <div class="rail-section">
+            <div class="rail-label">Transcription</div>
+            <div id="rail-job"></div>
+          </div>
+          <div class="rail-section">
+            <div class="rail-label">Speakers</div>
+            <div id="rail-speakers"></div>
+          </div>
+          <div class="rail-section">
+            <div class="rail-label">Actions</div>
+            <button class="btn-ghost-block" id="rail-reveal">Reveal source file</button>
+            <button class="btn-ghost-block btn-danger" id="rail-delete">Delete video</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- ============ DROP OVERLAY ============ -->
+    <div class="drop-overlay" id="drop-overlay" hidden>
+      <div class="drop-card">
+        <div class="drop-icon">⬇</div>
+        <div class="drop-title">Drop to transcribe</div>
+        <div class="drop-sub">.mp4 .mov .mkv .webm .avi .mp3 .wav .m4a .flac .ogg .opus</div>
+      </div>
+    </div>
+
+    <!-- ============ SETTINGS MODAL ============ -->
+    <div class="modal-backdrop" id="settings-modal" hidden>
+      <div class="modal">
+        <div class="modal-header">
+          <div class="modal-title">Settings</div>
+          <button class="icon-btn" id="close-settings">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="setting-row">
+            <label>Default model</label>
+            <select id="settings-model"></select>
+          </div>
+          <div class="setting-row">
+            <label>Default language</label>
+            <select id="settings-language"></select>
+          </div>
+          <div class="setting-row">
+            <label>Default export format</label>
+            <select id="settings-format">
+              <option value="srt">SubRip (.srt)</option>
+              <option value="vtt">WebVTT (.vtt)</option>
+              <option value="txt">Plain text (.txt)</option>
+              <option value="json">JSON (.json)</option>
+              <option value="md">Markdown (.md)</option>
+            </select>
+          </div>
+          <div class="setting-row">
+            <label>About</label>
+            <div class="muted" style="font-size:12px;">
+              Local transcription via Transformers.js (Whisper ONNX).
+              First model use downloads from Hugging Face and caches in your profile.
+              No data leaves your machine after that.
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn-secondary" id="cancel-settings">Cancel</button>
+          <button class="btn-primary" id="save-settings">Save</button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="dist/renderer.js"></script>
+  </body>
+</html>
