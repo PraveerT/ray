@@ -42,13 +42,16 @@ The packaged app is portable — copy `out/Ray-win32-x64/` anywhere, double-clic
 
 ## Updating to a new version
 
+**For developers:**
 ```bash
 git pull
-npm install          # picks up any new dependencies
-npm run dist         # rebuild the packaged app
+npm install              # pick up any new dependencies
+npm run dist:installer   # rebuild the installer (or `npm run dist` for the portable folder)
 ```
 
 If `npm install` reports errors after a major dependency bump, delete `node_modules` and `package-lock.json` and re-run.
+
+**For end users:** download the latest `Ray-Setup-X.Y.Z.exe` from the GitHub Releases page and run it — it installs on top of the previous version.
 
 ## Project structure
 
@@ -75,8 +78,9 @@ ray/
 | bundle renderer | `esbuild src/renderer.ts ...` | `dist/renderer.js` |
 | bundle worker | `esbuild src/whisper-worker.ts ...` | `dist/whisper-worker.js` |
 | package app | `electron-packager` | `out/Ray-win32-x64/Ray.exe` |
+| build installer (optional) | `makensis installer.nsi` | `out/Ray-Setup-0.1.0.exe` |
 
-All four steps run via `npm run dist`.
+All four base steps run via `npm run dist`. `npm run dist:installer` chains the NSIS step on top.
 
 ## How transcription actually works
 
