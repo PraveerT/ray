@@ -20,7 +20,19 @@ Electron desktop app that transcribes video and audio files entirely on your mac
 - **Visual Studio Build Tools** *only if* you want to develop with the MSVC Rust toolchain. Not required for Electron — Node is enough.
 - ~500 MB free disk space for the first Whisper model (cached afterward)
 
-## Quick start (for new developers)
+## Two install routes
+
+### A. For end users — single installer .exe (recommended)
+
+Grab `Ray-Setup-X.Y.Z.exe` (from a GitHub Release or built with `npm run dist:installer`), then:
+
+1. Double-click `Ray-Setup-X.Y.Z.exe`
+2. Click Next through the wizard (installs per-user — **no admin prompt**)
+3. Ray appears in Start menu, Desktop, and Add/Remove Programs
+
+No Node, no npm, no git. The installer bundles the Electron runtime and all dependencies. Uninstall via Settings → Apps → Ray, or `%LOCALAPPDATA%\Programs\Ray\uninstall.exe /S` for silent.
+
+### B. For developers — build from source
 
 ```bash
 # 1. clone
@@ -30,15 +42,19 @@ cd ray
 # 2. install dependencies
 npm install
 
-# 3. run in dev (live: edits to src/* require `npm run build` then restart)
+# 3a. run in dev (edits to src/* require `npm run build` then restart)
 npm start
 
-# 4. produce a distributable .exe folder
+# 3b. produce a portable .exe folder (no installer)
 npm run dist
 # output: out/Ray-win32-x64/Ray.exe
+
+# 3c. produce a single-file installer (needs NSIS — `winget install NSIS.NSIS`)
+npm run dist:installer
+# output: out/Ray-Setup-0.1.0.exe
 ```
 
-The packaged app is portable — copy `out/Ray-win32-x64/` anywhere, double-click `Hello.exe`.
+The portable folder is fully self-contained — copy `out/Ray-win32-x64/` anywhere and double-click `Ray.exe`.
 
 ## Updating to a new version
 
