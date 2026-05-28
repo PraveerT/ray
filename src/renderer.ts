@@ -16,6 +16,8 @@ declare global {
       settingsLoad: () => Promise<Settings | null>;
       settingsSave: (s: Settings) => Promise<void>;
       exportSave: (defaultName: string, content: string) => Promise<string | null>;
+      pickDir: () => Promise<string | null>;
+      bulkWrite: (filePath: string, content: string) => Promise<string>;
       showItemInFolder: (p: string) => Promise<void>;
       onFilesDropped: (handler: (paths: string[]) => void) => void;
     };
@@ -59,6 +61,10 @@ let settings: Settings = DEFAULT_SETTINGS;
 
 let modelLoadProgress: { file: string; loaded: number; total: number } | null = null;
 let processing = false; // single-job-at-a-time guard
+
+// Bulk modal state
+let pendingBulkFiles: PickedFile[] = [];
+let bulkOutputDir: string = "";
 let videoScale: number = (() => {
   try { const v = parseFloat(localStorage.getItem("video-scale") ?? "1"); return isFinite(v) && v > 0 ? v : 1; }
   catch { return 1; }
@@ -239,6 +245,99 @@ function populateLanguageSelectors() {
 }
 
 // ============ Job lifecycle ============
+function openBulkModal(files: PickedFile[], root: string) {
+  pendingBulkFiles = files;
+  bulkOutputDir = "";
+
+  const totalSize = files.reduce((sum, f) => sum + f.size, 0);
+  $("bulk-summary").innerHTML = `
+    <b>${files.length}</b> file${files.length === 1 ? "" : "s"} found in
+    <span style="color: var(--text);">${escapeHtml(root)}</span>
+    (${fmtBytes(totalSize)} total)
+  `;
+  $("bulk-out-path").textContent = "No folder selected";
+  $("bulk-out-path").title = "";
+
+  // Populate model/lang/format selectors
+  const m = $<HTMLSelectElement>("bulk-model");
+  m.innerHTML = "";
+  for (const opt of MODEL_OPTIONS) {
+    const o = document.createElement("option");
+    o.value = opt.id; o.textContent = opt.label;
+    if (opt.id === settings.model) o.selected = true;
+    m.appendChild(o);
+  }
+  const l = $<HTMLSelectElement>("bulk-language");
+  l.innerHTML = "";
+  for (const opt of LANGUAGES) {
+    const o = document.createElement("option");
+    o.value = opt.id; o.textContent = opt.label;
+    if (opt.id === settings.language) o.selected = true;
+    l.appendChild(o);
+  }
+  ($<HTMLSelectElement>("bulk-format")).value = settings.defaultExportFormat;
+  (document.querySelector('input[name="bulk-out"][value="source"]') as HTMLInputElement).checked = true;
+
+  $("bulk-modal").hidden = false;
+}
+
+function startBulkQueue() {
+  const format   = $<HTMLSelectElement>("bulk-format").value;
+  const model    = $<HTMLSelectElement>("bulk-model").value;
+  const language = $<HTMLSelectElement>("bulk-language").value;
+  const outRadio = document.querySelector('input[name="bulk-out"]:checked') as HTMLInputElement;
+  const outputDir: string = outRadio.value === "source"
+    ? "source"
+    : (bulkOutputDir || "source");
+
+  if (outRadio.value === "custom" && !bulkOutputDir) {
+    flashToast("Pick a folder first");
+    return;
+  }
+
+  const newJobs: Job[] = pendingBulkFiles.map(f => ({
+    id: crypto.randomUUID(),
+    filePath: f.filePath,
+    fileName: f.fileName,
+    fileSize: f.size,
+    durationSec: null,
+    status: "queued",
+    progress: 0,
+    error: null,
+    createdAt: Date.now(),
+    completedAt: null,
+    model,
+    language: language === "auto" ? null : language,
+    autoExport: { format, outputDir },
+  }));
+
+  // Most-recently-queued at top
+  jobs = [...newJobs, ...jobs];
+  saveJobs().then(() => {
+    renderJobList();
+    if (newJobs.length && !currentJobId) selectJob(newJobs[0].id);
+    for (const j of jobs) if (j.status === "queued") processJob(j.id).catch(console.error);
+  });
+
+  pendingBulkFiles = [];
+  $("bulk-modal").hidden = true;
+  const where = outputDir === "source" ? "next to each video" : outputDir;
+  flashToast(`Queued ${newJobs.length} · auto-exporting ${format.toUpperCase()} → ${where}`);
+}
+
+function autoExportPathFor(job: Job): string {
+  const fmt = job.autoExport?.format ?? "srt";
+  const baseName = job.fileName.replace(/\.[^.]+$/, "");
+  if (!job.autoExport || job.autoExport.outputDir === "source") {
+    // Same dir as source, swap extension
+    return job.filePath.replace(/\.[^.]+$/, `.${fmt}`);
+  }
+  // Custom output dir + source basename
+  const sep = job.autoExport.outputDir.includes("\\") ? "\\" : "/";
+  const dir = job.autoExport.outputDir.replace(/[\\/]+$/, "");
+  return `${dir}${sep}${baseName}.${fmt}`;
+}
+
 async function ingestFiles(files: PickedFile[]) {
   for (const f of files) {
     const id = crypto.randomUUID();
@@ -297,6 +396,20 @@ async function processJob(jobId: string) {
     job.status = "done";
     job.progress = 1;
     job.completedAt = Date.now();
+
+    // Auto-export if configured (bulk path)
+    if (job.autoExport) {
+      try {
+        const content = buildExport(transcript, job.autoExport.format, job.fileName);
+        const outPath = autoExportPathFor(job);
+        const written = await window.api.bulkWrite(outPath, content);
+        job.exportedPath = written;
+        console.log("[auto-export]", written);
+      } catch (e) {
+        console.error("[auto-export failed]", e);
+      }
+    }
+
     await saveJobs();
     renderJobList();
     if (currentJobId === jobId) {
@@ -726,7 +839,9 @@ function renderJobItem(j: Job): string {
     if (j.status === "transcribing") return modelLoadProgress
       ? `Loading model…`
       : `Transcribing · ${Math.round(j.progress * 100)}%`;
-    if (j.status === "done") return `Done · ${fmtRelTime(j.completedAt ?? j.createdAt)}`;
+    if (j.status === "done") return j.exportedPath
+      ? `Done · exported ${j.autoExport?.format?.toUpperCase() ?? ""}`
+      : `Done · ${fmtRelTime(j.completedAt ?? j.createdAt)}`;
     if (j.status === "error") return `Failed · click to retry`;
     return "";
   })();
@@ -1090,7 +1205,7 @@ function wireUI() {
     if (skipped) flashToast(`${skipped} already in queue — skipped`);
   });
 
-  // Add folder button (recursive)
+  // Add folder button (recursive scan → bulk modal)
   $("add-folder").addEventListener("click", async () => {
     flashToast("Scanning folder…");
     const { root, files } = await window.api.pickFolder();
@@ -1098,14 +1213,26 @@ function wireUI() {
     if (!files.length) { flashToast(`No supported media files in ${root.split(/[\\/]/).pop()}`); return; }
     const existing = new Set(jobs.map(j => j.filePath));
     const fresh = files.filter(f => !existing.has(f.filePath));
-    const skipped = files.length - fresh.length;
-    if (!fresh.length) {
-      flashToast(`All ${files.length} files already in queue`);
-      return;
-    }
-    flashToast(`Queued ${fresh.length} file${fresh.length === 1 ? "" : "s"}${skipped ? ` (${skipped} duplicates skipped)` : ""}`);
-    ingestFiles(fresh);
+    if (!fresh.length) { flashToast(`All ${files.length} files already in queue`); return; }
+    openBulkModal(fresh, root);
   });
+
+  // Bulk modal
+  $("close-bulk").addEventListener("click", () => { $("bulk-modal").hidden = true; });
+  $("cancel-bulk").addEventListener("click", () => { $("bulk-modal").hidden = true; });
+  $("bulk-modal").addEventListener("click", (e) => {
+    if ((e.target as HTMLElement).id === "bulk-modal") $("bulk-modal").hidden = true;
+  });
+  $("bulk-out-pick").addEventListener("click", async () => {
+    const dir = await window.api.pickDir();
+    if (dir) {
+      bulkOutputDir = dir;
+      $("bulk-out-path").textContent = dir;
+      $("bulk-out-path").title = dir;
+      (document.querySelector('input[name="bulk-out"][value="custom"]') as HTMLInputElement).checked = true;
+    }
+  });
+  $("start-bulk").addEventListener("click", () => startBulkQueue());
 
   // Search filter
   $<HTMLInputElement>("search").addEventListener("input", (e) => {

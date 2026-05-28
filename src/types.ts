@@ -17,6 +17,8 @@ export interface Job {
   completedAt: number | null;
   model: string;
   language: string | null;
+  autoExport?: { format: string; outputDir: string | "source" } | null;
+  exportedPath?: string | null;
 }
 
 export interface Segment {

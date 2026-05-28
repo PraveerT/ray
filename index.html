@@ -160,6 +160,61 @@
       </div>
     </div>
 
+    <!-- ============ BULK MODAL ============ -->
+    <div class="modal-backdrop" id="bulk-modal" hidden>
+      <div class="modal">
+        <div class="modal-header">
+          <div class="modal-title">Bulk transcribe + auto-export</div>
+          <button class="icon-btn" id="close-bulk">✕</button>
+        </div>
+        <div class="modal-body">
+          <div id="bulk-summary" class="muted" style="margin-bottom: 14px;"></div>
+          <div class="setting-row">
+            <label>Export format</label>
+            <select id="bulk-format">
+              <option value="srt">SubRip (.srt)</option>
+              <option value="vtt">WebVTT (.vtt)</option>
+              <option value="txt">Plain text (.txt)</option>
+              <option value="json">JSON (.json)</option>
+              <option value="md">Markdown (.md)</option>
+            </select>
+          </div>
+          <div class="setting-row">
+            <label>Output location</label>
+            <div class="radio-group">
+              <label class="radio-row">
+                <input type="radio" name="bulk-out" value="source" checked />
+                <span>Save transcript next to each source video</span>
+              </label>
+              <label class="radio-row">
+                <input type="radio" name="bulk-out" value="custom" />
+                <span>Pick a single output folder</span>
+              </label>
+              <div class="bulk-out-pick-row" id="bulk-out-pick-row">
+                <button class="btn-ghost" id="bulk-out-pick">Browse…</button>
+                <span class="muted" id="bulk-out-path">No folder selected</span>
+              </div>
+            </div>
+          </div>
+          <div class="setting-row">
+            <label>Model</label>
+            <select id="bulk-model"></select>
+          </div>
+          <div class="setting-row">
+            <label>Language</label>
+            <select id="bulk-language"></select>
+          </div>
+          <div class="muted" style="font-size:12px;">
+            Files will be processed one at a time. The transcript JSON is kept in the app and the chosen export format is written to disk automatically after each completion.
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn-secondary" id="cancel-bulk">Cancel</button>
+          <button class="btn-primary" id="start-bulk">Queue + auto-export</button>
+        </div>
+      </div>
+    </div>
+
     <!-- ============ SETTINGS MODAL ============ -->
     <div class="modal-backdrop" id="settings-modal" hidden>
       <div class="modal">

@@ -208,6 +208,21 @@ ipcMain.handle("settings-save", async (_, s: Settings) => {
   await fs.writeFile(settingsFile(), JSON.stringify(s, null, 2));
 });
 
+ipcMain.handle("pick-dir", async (): Promise<string | null> => {
+  const r = await dialog.showOpenDialog({
+    title: "Pick output folder for transcripts",
+    properties: ["openDirectory", "createDirectory"],
+  });
+  if (r.canceled || !r.filePaths.length) return null;
+  return r.filePaths[0];
+});
+
+ipcMain.handle("bulk-write", async (_, filePath: string, content: string): Promise<string> => {
+  await fs.mkdir(path.dirname(filePath), { recursive: true });
+  await fs.writeFile(filePath, content, "utf8");
+  return filePath;
+});
+
 ipcMain.handle("export-save", async (_, defaultName: string, content: string) => {
   const ext = path.extname(defaultName).slice(1);
   const r = await dialog.showSaveDialog({

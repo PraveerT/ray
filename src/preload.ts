@@ -56,6 +56,9 @@ contextBridge.exposeInMainWorld("api", {
   settingsSave: (s: Settings): Promise<void> => ipcRenderer.invoke("settings-save", s),
   exportSave: (defaultName: string, content: string): Promise<string | null> =>
     ipcRenderer.invoke("export-save", defaultName, content),
+  pickDir: (): Promise<string | null> => ipcRenderer.invoke("pick-dir"),
+  bulkWrite: (filePath: string, content: string): Promise<string> =>
+    ipcRenderer.invoke("bulk-write", filePath, content),
   showItemInFolder: (p: string): Promise<void> =>
     ipcRenderer.invoke("show-item-in-folder", p),
   onFilesDropped: (handler: (paths: string[]) => void) => {
